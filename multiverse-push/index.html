@@ -1,0 +1,84 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#ffffff"><meta name="referrer" content="no-referrer"><script>if(new URLSearchParams(location.search).get('launch')==='burn'){try{history.replaceState(null,'',location.pathname);location.replace('com.multiverse.chat://');}catch(_){}}</script><link rel="manifest" href="./manifest.webmanifest?v=pixel4"><link rel="apple-touch-icon" sizes="180x180" href="./wood-pixel-v4-180.png"><link rel="icon" type="image/png" href="./wood-pixel-v4-512.png"><meta name="apple-mobile-web-app-title" content="Wood"><title>Wood</title><style>body{margin:0;background:#f5f5f7;color:#171717;font:16px system-ui,-apple-system,sans-serif}main{max-width:480px;margin:32px auto;padding:20px}section{background:#fff;padding:24px;border-radius:24px}h1{font-size:25px;margin:0 0 14px}p,small{line-height:1.65;color:#555}label{display:block;margin:16px 0 8px}input,button{box-sizing:border-box;width:100%;font:inherit;border-radius:12px;padding:13px}input{border:1px solid #ddd}button{background:#171717;color:white;border:0;margin-top:12px}button:disabled{opacity:.45}button.secondary{background:#efeff2;color:#222}small{display:block}#status{overflow-wrap:anywhere}@media(prefers-color-scheme:dark){body{background:#000;color:#fff}section{background:#171717}p,small{color:#bbb}input{background:#222;color:#fff;border-color:#444}button{background:#fff;color:#000}}</style></head><body><main><section><h1>Wood</h1><a id="openBurn" href="com.multiverse.chat://" style="display:block;text-align:center;text-decoration:none;background:#171717;color:#fff;border-radius:12px;padding:13px;margin:0 0 14px">打开 Burn 正式软件</a><small>如果无法打开，请先确认已安装 Burn；此入口用于测试当前安装包的跳转兼容性。</small><p>用于接收你本人 Burn 账号的锁屏消息提醒。iPhone 请先在 Safari 分享菜单选择“添加到主屏幕”，再从主屏幕打开本助手。安卓请使用支持网页推送的浏览器。</p><p>绑定是自愿的。默认只显示通用新消息提醒；你可以选择在本设备显示联系人名称和具体消息。可随时更改或解除绑定。</p><label for="email">Burn 已绑定的邮箱</label><input id="email" type="email" autocomplete="email" autocapitalize="none"><button id="send" disabled>发送邮箱验证码</button><label for="otp">邮箱验证码</label><input id="otp" inputmode="numeric" autocomplete="one-time-code" maxlength="8"><button id="verify" disabled>验证邮箱</button><label style="display:flex;align-items:center;gap:10px"><input id="preview" type="checkbox" style="width:20px;height:20px;flex:none">显示联系人名称和具体消息内容</label><small>开启后，锁屏上可能显示私人消息。仅影响此设备，不会替其他用户开启。</small><button id="enable" disabled>绑定此设备并保存通知设置</button><button id="disable" class="secondary" disabled>解除本账号的设备绑定</button><p id="status" role="status">正在检查设备与服务…</p><small>无需输入 Burn 密码。验证码仅提交到 Burn 原有的 Supabase 认证服务。网页不保存登录令牌，关闭页面后如需管理绑定请重新验证邮箱。</small><details id="appearance" style="margin:22px 0;padding-top:16px;border-top:1px solid #8884"><summary style="font-weight:600;cursor:pointer">自定义桌面图标和昵称</summary><div style="text-align:center;margin:20px 0"><img id="appearanceIcon" src="./wood-pixel-v4-512.png" alt="桌面图标预览" width="76" height="76" style="border-radius:18px;object-fit:cover;display:block;margin:auto;background:#fff"><span id="appearanceLabel" style="display:block;margin-top:8px;font-size:13px;overflow-wrap:anywhere">Wood</span></div><label for="appearanceName">桌面昵称</label><input id="appearanceName" maxlength="24" placeholder="输入你想显示的名称" value="Wood"><label for="appearanceFile">桌面图标（从相册选择）</label><input id="appearanceFile" type="file" accept="image/*"><label for="appearanceUrl">或使用公开的 HTTPS 图片链接（选填）</label><input id="appearanceUrl" type="url" placeholder="https://…"><small>照片仅保存在当前浏览器，不会上传。若 Safari 无法读取本地自定义图标，可以尝试公开图片链接。</small><button id="appearanceSave" type="button">保存自定义外观</button><button id="appearanceReset" type="button" class="secondary">恢复默认外观</button><p id="appearanceStatus" role="status"></p><small>请在 Safari 中设置并保存，然后用分享菜单重新添加到主屏幕（打开“作为网页 App 打开”），在系统添加界面核对昵称与图标。iOS 不允许网页直接修改已经安装的图标；重新添加后需从桌面打开并绑定邮箱。请先确认新入口正常，再删除旧入口。</small></details></section></main><script>
+const $=id=>document.getElementById(id);
+const base='https://zlilxbuswzdjxlkerwnj.supabase.co', key='sb_publishable_lpmekrdsMAfx_KqTv1QbTw_W-s3rNz6';
+let token=null,reg=null,pub=null,requestedEmail='',busy=false;
+const status=s=>$('status').textContent=s;
+const decode=s=>Uint8Array.from(atob(s.replace(/-/g,'+').replace(/_/g,'/')+'='.repeat((4-s.length%4)%4)),c=>c.charCodeAt(0));
+function controls(){const ready=Boolean(reg&&pub);$('send').disabled=busy||!ready;$('verify').disabled=busy||!ready||!requestedEmail;$('enable').disabled=busy||!ready||!token;$('disable').disabled=busy||!ready||!token}
+async function call(path,body,bearer){const r=await fetch(base+path,{method:'POST',headers:{apikey:key,'Content-Type':'application/json',...(bearer?{Authorization:'Bearer '+bearer}:{})},body:JSON.stringify(body)});let j={};try{j=await r.json()}catch{}if(!r.ok)throw Error('请求失败（'+r.status+'），请核对邮箱或稍后重试。');return j}
+async function action(fn){if(busy)return;busy=true;controls();try{await fn()}catch(e){status(e.message||'操作失败')}finally{busy=false;controls()}}
+$('email').oninput=()=>{token=null;requestedEmail='';controls()};
+$('send').onclick=()=>action(async()=>{const email=$('email').value.trim();if(!email||!$('email').checkValidity())throw Error('请输入已绑定的有效邮箱');token=null;await call('/auth/v1/otp',{email,create_user:false});requestedEmail=email;status('请查看邮箱中的登录验证码。')});
+$('verify').onclick=()=>action(async()=>{const code=$('otp').value.trim();if(!/^\d{6,8}$/.test(code))throw Error('请输入邮箱验证码');const j=await call('/auth/v1/verify',{email:requestedEmail,token:code,type:'email'});$('otp').value='';if(!j.access_token)throw Error('邮箱验证未成功');token=j.access_token;status('已验证邮箱，点击下方按钮开启通知。')});
+$('enable').onclick=()=>action(async()=>{if(!token)throw Error('请先验证邮箱');const permission=await Notification.requestPermission();if(permission!=='granted')throw Error('未授权通知，请检查系统设置。');let sub=await reg.pushManager.getSubscription();if(sub){const k=sub.options?.applicationServerKey;if(k&&Array.from(new Uint8Array(k)).join(',')!==Array.from(decode(pub)).join(',')){await sub.unsubscribe();sub=null;}}if(!sub)sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:decode(pub)});await call('/functions/v1/burn-webpush-bind',{action:'bind',subscription:sub.toJSON(),showPreview:$('preview').checked},token);status('绑定成功，'+($('preview').checked?'已开启具体消息预览。':'已隐藏具体消息内容。')+'现在可以关闭助手。')});
+$('disable').onclick=()=>action(async()=>{const sub=await reg.pushManager.getSubscription();if(!sub){status('此设备没有有效订阅。');return;}await call('/functions/v1/burn-webpush-bind',{action:'unbind',subscription:sub.toJSON()},token);await sub.unsubscribe();status('已解除本账号在此设备的推送绑定。')});
+(async()=>{try{if(!('serviceWorker'in navigator)||!('PushManager'in window)||!('Notification'in window))throw Error('请先添加到主屏幕，再从主屏幕打开；或使用支持网页推送的浏览器。');await navigator.serviceWorker.register('./sw.js');reg=await navigator.serviceWorker.ready;const r=await fetch(base+'/functions/v1/burn-webpush-config',{cache:'no-store'});const j=await r.json();if(!r.ok||!j.configured||!j.publicKey||decode(j.publicKey).length!==65)throw Error('推送服务配置暂不可用。');pub=j.publicKey;status('服务已准备好，请验证你的 Burn 邮箱。');controls()}catch(e){status(e.message)}})();
+</script>
+<script>
+(()=>{
+const by=id=>document.getElementById(id), key='burn.local.appearance.wood.pixel4', cacheName='burn-local-appearance-v1';
+const root=new URL('./',location.href), defaultIcon=new URL('wood-pixel-v4-512.png',root).href, defaultManifest=new URL('manifest.webmanifest?v=pixel4',root).href;
+const msg=t=>{by('appearanceStatus').textContent=t};
+let draft=null, previewURL=null, saved=null;
+const manifestLink=document.querySelector('link[rel="manifest"]'), appleLink=document.querySelector('link[rel="apple-touch-icon"]'), favLink=document.querySelector('link[rel="icon"]');
+const meta=document.querySelector('meta[name="apple-mobile-web-app-title"]');
+function show(name,icon){by('appearanceLabel').textContent=name;by('appearanceIcon').src=icon;}
+function apply(s){const name=s?s.name:'Wood',icon=s?s.icon:defaultIcon;document.title=s?name:'Wood';meta.content=name;appleLink.href=icon;favLink.href=icon;manifestLink.href=s?s.manifest:defaultManifest;by('appearanceName').value=name;by('appearanceUrl').value=s&&s.remote?s.icon:'';show(name,icon);}
+function validSaved(s){if(!s||typeof s.name!=='string'||!s.name.trim()||s.name.length>24)return false;try{const m=new URL(s.manifest), i=new URL(s.icon);return m.origin===root.origin&&m.pathname===new URL('__appearance/manifest.webmanifest',root).pathname&&/^\?v=[a-z0-9-]{1,80}$/.test(m.search)&&(s.remote?i.protocol==='https:'&&!i.username&&!i.password:i.href===new URL('__appearance/icon.png'+m.search,root).href||i.href===defaultIcon);}catch{return false;}}
+try{const s=JSON.parse(localStorage.getItem(key));if(validSaved(s)){saved=s;apply(s)}else apply(null)}catch{apply(null)}
+function clearPreview(){if(previewURL){URL.revokeObjectURL(previewURL);previewURL=null}}
+by('appearanceName').addEventListener('input',()=>{by('appearanceLabel').textContent=by('appearanceName').value.trim()||'Wood'});
+by('appearanceFile').addEventListener('change',()=>{
+  clearPreview();draft=by('appearanceFile').files[0]||null;
+  if(draft&&(!draft.type.startsWith('image/')||draft.size>20*1024*1024)){draft=null;by('appearanceFile').value='';msg('请选择不超过 20 MB 的图片。');return}
+  if(draft){by('appearanceUrl').value='';previewURL=URL.createObjectURL(draft);by('appearanceIcon').src=previewURL}
+});
+by('appearanceUrl').addEventListener('change',()=>{
+  const val=by('appearanceUrl').value.trim();if(!val)return;try{const u=new URL(val);if(u.protocol!=='https:'||u.username||u.password)throw Error();clearPreview();draft=null;by('appearanceFile').value='';by('appearanceIcon').src=u.href}catch{msg('请输入有效的公开 HTTPS 图片地址。')}
+});
+async function png(file){
+  const u=URL.createObjectURL(file);
+  try{
+    const image=new Image();image.src=u;await image.decode();
+    const size=Math.min(image.naturalWidth,image.naturalHeight);if(!size)throw Error('图片无法读取');
+    const c=document.createElement('canvas');c.width=c.height=512;const ctx=c.getContext('2d');ctx.fillStyle='#ffffff';ctx.fillRect(0,0,512,512);ctx.drawImage(image,(image.naturalWidth-size)/2,(image.naturalHeight-size)/2,size,size,0,0,512,512);
+    return await new Promise((resolve,reject)=>c.toBlob(b=>b?resolve(b):reject(Error('图片转换失败')),'image/png'));
+  }finally{URL.revokeObjectURL(u)}
+}
+async function prepareWorker(){
+  if(!('serviceWorker' in navigator)||!('caches' in window))throw Error('请使用 Safari 或支持网页应用的浏览器。');
+  const registration=await navigator.serviceWorker.register('./sw.js');
+  await registration.update().catch(()=>{});
+  await Promise.race([navigator.serviceWorker.ready,new Promise((_,reject)=>setTimeout(()=>reject(Error('网页组件尚未就绪，请刷新后再试。')),6000))]);
+  if(!navigator.serviceWorker.controller)await new Promise((resolve,reject)=>{
+    const done=()=>{clearTimeout(t);navigator.serviceWorker.removeEventListener('controllerchange',done);resolve()};
+    const t=setTimeout(()=>{navigator.serviceWorker.removeEventListener('controllerchange',done);reject(Error('请刷新 Safari 页面后再保存。'))},5000);
+    navigator.serviceWorker.addEventListener('controllerchange',done,{once:true});if(navigator.serviceWorker.controller)done();
+  });
+}
+by('appearanceSave').onclick=async()=>{
+ const button=by('appearanceSave');button.disabled=true;msg('正在保存…');
+ try{
+   const name=by('appearanceName').value.trim();if(!name||name.length>24)throw Error('请输入 1～24 个字符的桌面昵称。');
+   const remoteValue=by('appearanceUrl').value.trim();let remote=false,icon=defaultIcon,blob=null;
+   const v=Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,10);
+   const iconPath=new URL('__appearance/icon.png?v='+v,root).href, manifestPath=new URL('__appearance/manifest.webmanifest?v='+v,root).href;
+   if(remoteValue){const u=new URL(remoteValue);if(u.protocol!=='https:'||u.username||u.password)throw Error('图片链接必须为公开 HTTPS 地址。');remote=true;icon=u.href}
+   else if(draft){blob=await png(draft);icon=iconPath}
+   else if(saved&&!saved.remote&&saved.icon!==defaultIcon){const existing=await caches.match(saved.icon,{cacheName});if(existing){blob=await existing.blob();icon=iconPath}}
+   await prepareWorker();
+   const cache=await caches.open(cacheName);if(blob)await cache.put(iconPath,new Response(blob,{headers:{'Content-Type':'image/png','Cache-Control':'no-store'}}));
+   const manifest={id:root.pathname,name,short_name:name,start_url:root.pathname,scope:root.pathname,display:'standalone',background_color:'#ffffff',theme_color:'#ffffff',icons:[remote?{src:icon,sizes:'any',purpose:'any'}:{src:icon,sizes:'512x512',type:'image/png',purpose:'any'}]};
+   await cache.put(manifestPath,new Response(JSON.stringify(manifest),{headers:{'Content-Type':'application/manifest+json','Cache-Control':'no-store'}}));
+   const check=await fetch(manifestPath,{cache:'no-store'});const parsed=await check.json();
+   if(!check.ok||parsed.name!==name||parsed.icons?.[0]?.src!==icon)throw Error('自定义配置还未加载，请刷新网页后再保存。');
+   if(blob){const test=await fetch(iconPath,{cache:'no-store'});if(!test.ok||!test.headers.get('Content-Type')?.includes('image/png'))throw Error('本地图标还未加载，请刷新网页后再试。')}
+   const config={name,icon,manifest:manifestPath,remote};localStorage.setItem(key,JSON.stringify(config));
+   saved=config;apply(config);clearPreview();draft=null;by('appearanceFile').value='';
+   for(const request of await cache.keys())if(request.url!==manifestPath&&request.url!==icon)await cache.delete(request);
+   msg('已保存当前浏览器的自定义外观。请通过 Safari 分享菜单添加到主屏幕，并核对系统安装预览。');
+ }catch(e){msg(e.message||'保存失败，请刷新后重试。')}finally{button.disabled=false}
+};
+by('appearanceReset').onclick=async()=>{try{localStorage.removeItem(key);if('caches' in window)await caches.delete(cacheName);saved=null;draft=null;clearPreview();by('appearanceFile').value='';apply(null);msg('已恢复默认外观。若要更改桌面现有图标，请重新添加。')}catch(e){msg(e.message||'恢复失败')}};
+})();
+</script></body></html>

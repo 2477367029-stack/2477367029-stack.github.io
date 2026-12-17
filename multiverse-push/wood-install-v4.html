@@ -1,0 +1,51 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#ffffff"><meta name="referrer" content="no-referrer"><script>if(new URLSearchParams(location.search).get('launch')==='burn'){try{history.replaceState(null,'',location.pathname);location.replace('com.multiverse.chat://');}catch(_){}}</script><link rel="apple-touch-icon" sizes="180x180" href="https://2477367029-stack.github.io/multiverse-push/wood-pixel-v4-180.png"><link rel="apple-touch-icon-precomposed" sizes="180x180" href="https://2477367029-stack.github.io/multiverse-push/wood-pixel-v4-180.png"><link rel="icon" type="image/png" sizes="192x192" href="https://2477367029-stack.github.io/multiverse-push/wood-pixel-v4-192.png"><link rel="manifest" href="https://2477367029-stack.github.io/multiverse-push/wood-install-v4.webmanifest?v=pixel4"><meta name="apple-mobile-web-app-title" content="Wood"><meta name="apple-mobile-web-app-capable" content="yes"><title>Wood</title><style>body{margin:0;background:#f5f5f7;color:#171717;font:16px system-ui,-apple-system,sans-serif}main{max-width:480px;margin:32px auto;padding:20px}section{background:#fff;padding:24px;border-radius:24px}h1{font-size:25px;margin:0 0 14px}p,small{line-height:1.65;color:#555}label{display:block;margin:16px 0 8px}input,button{box-sizing:border-box;width:100%;font:inherit;border-radius:12px;padding:13px}input{border:1px solid #ddd}button{background:#171717;color:white;border:0;margin-top:12px}button:disabled{opacity:.45}button.secondary{background:#efeff2;color:#222}small{display:block}#status{overflow-wrap:anywhere}@media(prefers-color-scheme:dark){body{background:#000;color:#fff}section{background:#171717}p,small{color:#bbb}input{background:#222;color:#fff;border-color:#444}button{background:#fff;color:#000}}</style></head><body><main><section><h1>Wood</h1><img src="https://2477367029-stack.github.io/multiverse-push/wood-pixel-v4-180.png" width="72" height="72" alt="Wood 桌面图标" style="border-radius:16px;display:block;margin:0 auto 18px"><a id="openBurn" href="com.multiverse.chat://" style="display:block;text-align:center;text-decoration:none;background:#171717;color:#fff;border-radius:12px;padding:13px;margin:0 0 14px">打开 Burn 正式软件</a><small>如果无法打开，请先确认已安装 Burn；此入口用于测试当前安装包的跳转兼容性。</small><p>用于接收你本人 Burn 账号的锁屏消息提醒。iPhone 请先在 Safari 分享菜单选择“添加到主屏幕”，再从主屏幕打开本助手。安卓请使用支持网页推送的浏览器。</p><p>绑定是自愿的。默认只显示通用新消息提醒；你可以选择在本设备显示联系人名称和具体消息。可随时更改或解除绑定。</p><label for="email">Burn 已绑定的邮箱</label><input id="email" type="email" autocomplete="email" autocapitalize="none"><button id="send" disabled>发送邮箱验证码</button><label for="otp">邮箱验证码</label><input id="otp" inputmode="numeric" autocomplete="one-time-code" maxlength="8"><button id="verify" disabled>验证邮箱</button><label style="display:flex;align-items:center;gap:10px"><input id="preview" type="checkbox" style="width:20px;height:20px;flex:none">显示联系人名称和具体消息内容</label><small>开启后，锁屏上可能显示私人消息。仅影响此设备，不会替其他用户开启。</small><button id="enable" disabled>绑定此设备并保存通知设置</button><button id="disable" class="secondary" disabled>解除本账号的设备绑定</button><hr style="border:0;border-top:1px solid #9994;margin:22px 0 18px"><small>设备关联不同于通知绑定。请在同一台手机上从桌面打开 Wood（安卓也可在原来绑定的浏览器打开），先验证邮箱和绑定通知，再关联 Burn。不用重新安装 Wood。</small><button id="pairStart" class="secondary" disabled>关联这台手机</button><a id="pairOpen" href="#wood-pair" hidden style="text-align:center;text-decoration:none;background:#171717;color:#fff;border-radius:12px;padding:13px;margin:12px 0 0">打开 Burn 确认关联</a><p id="pairStatus" role="status">尚未发起设备关联。</p><p id="status" role="status">正在检查设备与服务…</p><small>无需输入 Burn 密码。验证码仅提交到 Burn 原有的 Supabase 认证服务。网页不保存登录令牌，关闭页面后如需管理绑定请重新验证邮箱。</small></section></main><script>
+const $=id=>document.getElementById(id);
+const base='https://zlilxbuswzdjxlkerwnj.supabase.co', key='sb_publishable_lpmekrdsMAfx_KqTv1QbTw_W-s3rNz6';
+let token=null,reg=null,pub=null,requestedEmail='',busy=false;
+let subscribedHere=false,pairing=null,pairTimer=null;
+const PAIR_TTL=5*60*1000,pairStatus=s=>$('pairStatus').textContent=s;
+function clearPair(note){
+ if(pairTimer!==null){clearTimeout(pairTimer);pairTimer=null;}
+ pairing=null;$('pairOpen').hidden=true;$('pairOpen').style.display='none';
+ if(note)pairStatus(note);
+}
+addEventListener('pagehide',()=>clearPair('如需再次关联，请在同一台手机上重新发起。'));
+const status=s=>$('status').textContent=s;
+const decode=s=>Uint8Array.from(atob(s.replace(/-/g,'+').replace(/_/g,'/')+'='.repeat((4-s.length%4)%4)),c=>c.charCodeAt(0));
+function controls(){const ready=Boolean(reg&&pub);$('send').disabled=busy||!ready;$('verify').disabled=busy||!ready||!requestedEmail;$('enable').disabled=busy||!ready||!token;$('disable').disabled=busy||!ready||!token;$('pairStart').disabled=busy||!ready||!token||!subscribedHere}
+async function call(path,body,bearer){const r=await fetch(base+path,{method:'POST',...(body?.action==='pair_start'?{cache:'no-store',redirect:'error',referrerPolicy:'no-referrer'}:{}),headers:{apikey:key,'Content-Type':'application/json',...(bearer?{Authorization:'Bearer '+bearer}:{})},body:JSON.stringify(body)});let j={};try{j=await r.json()}catch{}if(!r.ok)throw Error('请求失败（'+r.status+'），请核对邮箱或稍后重试。');return j}
+async function action(fn,onError=status){if(busy)return;busy=true;controls();try{await fn()}catch(e){onError(e.message||'操作失败')}finally{busy=false;controls()}}
+$('email').oninput=()=>{token=null;requestedEmail='';subscribedHere=false;clearPair('请先验证邮箱，再关联设备。');controls()};
+$('send').onclick=()=>action(async()=>{const email=$('email').value.trim();if(!email||!$('email').checkValidity())throw Error('请输入已绑定的有效邮箱');token=null;subscribedHere=false;clearPair('请先验证邮箱，再关联设备。');await call('/auth/v1/otp',{email,create_user:false});if($('email').value.trim()!==email)return;requestedEmail=email;status('请查看邮箱中的登录验证码。')});
+$('verify').onclick=()=>action(async()=>{const code=$('otp').value.trim();if(!/^\d{6,8}$/.test(code))throw Error('请输入邮箱验证码');const email=requestedEmail;const j=await call('/auth/v1/verify',{email,token:code,type:'email'});$('otp').value='';if(email!==requestedEmail||$('email').value.trim()!==email)return;if(!j.access_token)throw Error('邮箱验证未成功');clearPair('可重新发起关联。');token=j.access_token;const auth=token;const existing=await reg.pushManager.getSubscription().catch(()=>null);if(token!==auth)return;subscribedHere=Boolean(existing);status('已验证邮箱，可管理这台设备的通知设置。');pairStatus(subscribedHere?'已检测到本机的推送订阅。确认已绑定当前账号后，可关联 Burn。':'请先绑定这台手机的通知，再关联 Burn。')});
+$('enable').onclick=()=>action(async()=>{if(!token)throw Error('请先验证邮箱');const auth=token;clearPair('保存通知设置后，可选择关联这台手机。');const permission=await Notification.requestPermission();if(auth!==token)return;if(permission!=='granted')throw Error('未授权通知，请检查系统设置。');let sub=await reg.pushManager.getSubscription();if(sub){const k=sub.options?.applicationServerKey;if(k&&Array.from(new Uint8Array(k)).join(',')!==Array.from(decode(pub)).join(',')){await sub.unsubscribe();sub=null;}}if(!sub)sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:decode(pub)});if(auth!==token)return;await call('/functions/v1/burn-webpush-bind',{action:'bind',subscription:sub.toJSON(),showPreview:$('preview').checked},auth);if(auth!==token)return;subscribedHere=true;pairStatus('通知已绑定。需要让 Burn 识别这台手机时，再点“关联这台手机”。');status('绑定成功，'+($('preview').checked?'已开启具体消息预览。':'已隐藏具体消息内容。')+'现在可以关闭助手。')});
+$('disable').onclick=()=>action(async()=>{const auth=token;clearPair('正在解除绑定…');const sub=await reg.pushManager.getSubscription();if(!auth||auth!==token)return;if(!sub){subscribedHere=false;clearPair('请先绑定通知，再关联 Burn。');status('此设备没有有效订阅。');return;}await call('/functions/v1/burn-webpush-bind',{action:'unbind',subscription:sub.toJSON()},auth);subscribedHere=false;clearPair('通知已解除绑定，可重新绑定后再关联。');await sub.unsubscribe();status('已解除本账号在此设备的推送绑定。')});
+$('pairOpen').onclick=e=>{
+ e.preventDefault();if(busy)return;
+ if(!pairing||Date.now()>=pairing.expires){clearPair('关联链接已失效，请在同一台手机上重新关联。');return;}
+ const destination='com.multiverse.chat://wood-pair?token='+encodeURIComponent(pairing.ticket);
+ clearPair('请在 Burn 里确认。若 Burn 没有打开，可回到 Wood 重新发起关联。');
+ try{location.replace(destination);}catch{pairStatus('未能打开 Burn。请确认安装的是支持关联的版本，再回到本页重新关联。');}
+};
+$('pairStart').onclick=()=>action(async()=>{
+ const auth=token;
+ if(!auth)throw Error('请先验证邮箱。');
+ clearPair('正在检查本机通知绑定…');
+ const sub=await reg.pushManager.getSubscription();
+ if(auth!==token)return;
+ if(!sub){subscribedHere=false;throw Error('本机没有有效推送订阅，请先绑定通知。');}
+ const started=Date.now();
+ let j;
+ try{j=await call('/functions/v1/burn-webpush-bind',{action:'pair_start',subscription:sub.toJSON()},auth);}
+ catch{throw Error('暂时无法关联，请确认此手机的通知已绑定到当前 Burn 账号，再试一次。');}
+ if(auth!==token)return;
+ if(j?.ok!==true||typeof j.token!=='string'||!/^[A-Za-z0-9_-]{43}$/.test(j.token))throw Error('未收到有效的关联凭证，请重试。');
+ const expires=started+PAIR_TTL;
+ if(Date.now()>=expires)throw Error('关联链接已失效，请重试。');
+ pairing={ticket:j.token,expires};
+ $('pairOpen').style.display='block';$('pairOpen').hidden=false;
+ pairTimer=setTimeout(()=>clearPair('关联链接已失效，请重试。'),expires-Date.now());
+ pairStatus('关联凭证 5 分钟内有效。请在同一台手机上点“打开 Burn 确认关联”。');
+},pairStatus);
+(async()=>{try{if(!('serviceWorker'in navigator)||!('PushManager'in window)||!('Notification'in window))throw Error('请先添加到主屏幕，再从主屏幕打开；或使用支持网页推送的浏览器。');await navigator.serviceWorker.register('./sw.js');reg=await navigator.serviceWorker.ready;const r=await fetch(base+'/functions/v1/burn-webpush-config',{cache:'no-store'});const j=await r.json();if(!r.ok||!j.configured||!j.publicKey||decode(j.publicKey).length!==65)throw Error('推送服务配置暂不可用。');pub=j.publicKey;status('服务已准备好，请验证你的 Burn 邮箱。');controls()}catch(e){status(e.message)}})();
+</script></body></html>
